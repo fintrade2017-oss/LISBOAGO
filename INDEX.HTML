@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <title>Lisboa Navegador FULL 8 Días</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { padding: 0; margin: 0; font-family: -apple-system, sans-serif; background: #f2f2f7; }
+        #map { height: 100vh; width: 100vw; }
+        #drawer {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 2000;
+            background: white; border-radius: 20px 20px 0 0; box-shadow: 0 -5px 25px rgba(0,0,0,0.2);
+            transition: transform 0.4s ease; transform: translateY(calc(100% - 75px));
+        }
+        #drawer.open { transform: translateY(0); }
+        #handle { height: 75px; display: flex; align-items: center; justify-content: center; flex-direction: column; cursor: pointer; border-bottom: 1px solid #eee; }
+        .bar { width: 40px; height: 5px; background: #ddd; border-radius: 3px; margin-bottom: 5px; }
+        #content { padding: 20px; max-height: 60vh; overflow-y: auto; }
+        .grid-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 15px; }
+        .day-btn { background: #f0f0f5; border: 1px solid #ddd; padding: 12px 5px; border-radius: 10px; text-align: center; font-size: 11px; font-weight: bold; cursor: pointer; color: #007aff; }
+        .day-btn.active { background: #007aff; color: white; border-color: #007aff; }
+        .nav-link { background: #34c759; color: white; text-decoration: none; display: block; padding: 12px; border-radius: 10px; margin-top: 10px; font-weight: bold; text-align: center; font-size: 14px; }
+        .voice-btn { background: #ff3b30; color: white; border: none; padding: 10px; width: 100%; border-radius: 8px; margin-top: 5px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div id="drawer">
+    <div id="handle" onclick="toggleDrawer()"><div class="bar"></div><b>GUÍA COMPLETA LISBOA 🚗</b></div>
+    <div id="content">
+        <div class="grid-days">
+            <div class="day-btn" onclick="cargarDia(1, this)">D1</div>
+            <div class="day-btn" onclick="cargarDia(2, this)">D2</div>
+            <div class="day-btn" onclick="cargarDia(3, this)">D3</div>
+            <div class="day-btn" onclick="cargarDia(4, this)">D4</div>
+            <div class="day-btn" onclick="cargarDia(5, this)">D5</div>
+            <div class="day-btn" onclick="cargarDia(6, this)">D6</div>
+            <div class="day-btn" onclick="cargarDia(7, this)">D7</div>
+            <div class="day-btn" onclick="cargarDia(8, this)">D8</div>
+        </div>
+        <div id="guia-texto" style="font-size:13px; color:#444;">Toca un día para ver la ruta.</div>
+    </div>
+</div>
+
+<script>
+    var map = L.map('map', { zoomControl: false }).setView([38.73, -9.14], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    var markersLayer = L.layerGroup().addTo(map);
+    
+    // COORDENADAS MAESTRAS
+    const C = {
+        hotel: [38.73167, -9.14959],
+        aero: [38.77884, -9.13197],
+        sintra: [38.7992, -9.3852],
+        rossio: [38.7138, -9.1393],
+        belem: [38.6978, -9.2068],
+        obidos: [39.3620, -9.1575],
+        castillo: [38.7126, -9.1339],
+        expo: [38.7635, -9.0937],
+        timeout: [38.7061, -9.1451]
+    };
+
+    function toggleDrawer() { document.getElementById('drawer').classList.toggle('open'); }
+    function narrar(t) { window.speechSynthesis.cancel(); var m = new SpeechSynthesisUtterance(t); m.lang = 'es-ES'; window.speechSynthesis.speak(m); }
+
+    const DATOS = {
+        1: { t: "Día 1: Aeropuerto -> Hotel", d: "Recogida coche 17:00. Ruta al VIP Picoas.", p: [
+            { c: C.aero, n: "Inicio: Aeropuerto", h: "Recogida coche." },
+            { c: C.hotel, n: "Destino: Hotel VIP", h: "Check-in.", s: C.aero }
+        ]},
+        2: { t: "Día 2: Hotel -> Sintra", d: "Excursión de día completo.", p: [
+            { c: C.hotel, n: "Salida Hotel", h: "Hacia Sintra." },
+            { c: C.sintra, n: "Parking Sintra", h: "Aparcar en P1.", s: C.hotel }
+        ]},
+        3: { t: "Día 3: Centro de Lisboa", d: "La Baixa y Plaza del Comercio.", p: [
+            { c: C.hotel, n: "Salida Hotel", h: "Caminando o Metro." },
+            { c: C.rossio, n: "Plaza Rossio", h: "Centro histórico.", s: C.hotel }
+        ]},
+        4: { t: "Día 4: Belém", d: "Ruta monumental y pasteles.", p: [
+            { c: C.hotel, n: "Salida Hotel", h: "Hacia Belém." },
+            { c: C.belem, n: "Jerónimos", h: "Zona Belém.", s: C.hotel }
+        ]},
+        5: { t: "Día 5: Óbidos", d: "Villa medieval (1 hora coche).", p: [
+            { c: C.hotel, n: "Salida Hotel", h: "Hacia Óbidos A8." },
+            { c: C.obidos, n: "Óbidos", h: "Murallas.", s: C.hotel }
+        ]},
+        6: { t: "Día 6: Alfama", d: "Castillo y barrio antiguo.", p: [
+            { c: C.hotel, n: "Salida Hotel", h: "Hacia el Castillo." },
+            { c: C.castillo, n: "Castillo S. Jorge", h: "Mirador.", s: C.hotel }
+        ]},
+        7: { t: "Día 7: Expo y Entrega", d: "Entrega coche 19:00 Aeropuerto.", p: [
+            { c: C.hotel, n: "Salida Hotel", h: "Hacia Expo." },
+            { c: C.expo, n: "Oceanário", h: "Zona Moderna.", s: C.hotel },
+            { c: C.aero, n: "Entrega Coche", h: "Devolución 19:00.", s: C.expo }
+        ]},
+        8: { t: "Día 8: Regreso", d: "Vuelo 21:15. Salida aeropuerto 18:45.", p: [
+            { c: C.hotel, n: "Salida Hotel", h: "Último almuerzo." },
+            { c: C.timeout, n: "Time Out Market", h: "Cais do Sodré.", s: C.hotel },
+            { c: C.aero, n: "Aeropuerto", h: "Vuelo 21:15.", s: C.timeout }
+        ]}
+    };
+
+    function cargarDia(id, btn) {
+        const info = DATOS[id];
+        markersLayer.clearLayers();
+        document.getElementById('guia-texto').innerHTML = `<b>${info.t}</b><br>${info.d}`;
+        
+        info.p.forEach(punto => {
+            let origen = punto.s ? punto.s : punto.c;
+            // Link optimizado: daddr=destino, saddr=salida
+            let mapsUrl = `http://maps.apple.com/?saddr=${origen[0]},${origen[1]}&daddr=${punto.c[0]},${punto.c[1]}&dirflg=d`;
+            
+            let pop = `
+                <div style="text-align:center">
+                    <b>${punto.n}</b><br><small>${punto.h}</small><br>
+                    <a href="${mapsUrl}" class="nav-link">🏎️ INICIAR RUTA GPS</a>
+                    <button class="voice-btn" onclick="narrar('${punto.n}. ${punto.h}')">🔊 OÍR</button>
+                </div>`;
+            L.marker(punto.c).bindPopup(pop).addTo(markersLayer);
+        });
+
+        map.fitBounds(L.latLngBounds(info.p.map(p => p.c)), {padding:[80,80]});
+        document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        narrar(info.t);
+        setTimeout(toggleDrawer, 2500);
+    }
+</script>
+</body>
+</html>
